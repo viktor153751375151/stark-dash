@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050607">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="STARK Dash">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>STARK Dash</title>
+<style>
+:root{color-scheme:dark;--bg:#050607;--fg:#f7f8f8;--muted:#777d80;--line:#34383b;--green:#00e98b;--pill:#111315;--greenText:#00150d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100svh;overflow:hidden}
+body.light{color-scheme:light;--bg:#f4f5f5;--fg:#101415;--muted:#62696c;--line:#aeb5b7;--green:#00a968;--pill:#e3e7e7;--greenText:#fff}
+.app{min-height:100svh;padding:calc(env(safe-area-inset-top) + 10px) 7vw calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;justify-content:space-between;max-width:900px;margin:auto}
+.status{height:20px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg);letter-spacing:.1px}
+.status .phone-battery{opacity:.82}
+.top{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:start;margin-top:8vh;gap:8px}
+.mode,.pack{border-radius:100px;background:var(--pill);padding:10px 8px;text-align:center;min-height:66px;display:flex;align-items:center;justify-content:center;gap:5px}
+.mode strong{font-size:clamp(30px,8vw,48px);line-height:1;font-weight:700}
+.bolt{color:var(--green);font-size:clamp(26px,7vw,40px)}
+.speed{text-align:center}
+.speed .number{font-size:clamp(76px,20vw,116px);font-weight:650;line-height:.9;letter-spacing:-5px}
+.speed .unit{font-size:clamp(18px,5vw,25px);color:var(--muted);margin-top:8px}
+.pack{background:var(--green);color:var(--greenText);font-weight:800;font-size:clamp(25px,7vw,43px);white-space:nowrap}
+.gauge{width:100%;margin-top:4vh}
+.gauge svg{width:100%;height:auto;display:block;overflow:visible}
+.gaugeText{font-size:13px;fill:var(--muted);font-weight:600}
+.centerInfo{text-align:center;margin-top:-3vh}
+.odo{font-size:clamp(17px,4.7vw,23px);color:var(--muted);font-weight:500}
+.odo b{font-size:clamp(27px,7vw,37px);color:var(--fg);margin:0 7px}
+.timer{font-size:clamp(43px,11vw,68px);font-weight:650;color:var(--green);letter-spacing:-2px;margin-top:3px;font-variant-numeric:tabular-nums}
+.timer small{font-size:.48em;letter-spacing:0}
+.brand{text-align:center;font-size:clamp(24px,6vw,32px);font-weight:500;letter-spacing:.38em;padding-left:.38em;margin:2vh 0 1vh}
+.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+button{border:1px solid var(--line);background:var(--pill);color:var(--fg);border-radius:999px;padding:12px 17px;font-size:14px;font-weight:600}
+button.primary{background:var(--green);color:var(--greenText);border-color:var(--green)}
+.statusline{text-align:center;font-size:11px;color:var(--muted);min-height:16px;margin-top:8px}
+.hidden{display:none!important}
+@media(min-height:800px){.top{margin-top:7vh}.gauge{margin-top:5vh}.centerInfo{margin-top:-2vh}}
+</style>
+</head>
+<body>
+<main class="app">
+  <div>
+    <div class="status"><span id="clock">--:--</span><span class="phone-battery">▰ <span id="phoneBattery">iPhone</span></span></div>
+    <section class="top">
+      <div class="mode"><span class="bolt">ϟ</span><strong>5</strong></div>
+      <div class="speed"><div class="number" id="speed">0</div><div class="unit">km/h</div></div>
+      <div class="pack">100%</div>
+    </section>
+    <section class="gauge">
+      <svg viewBox="0 0 640 230" role="img" aria-label="REC till PWR mätarbåge">
+        <path d="M75 190 A245 245 0 0 1 565 190" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+        <g id="ticks"></g>
+        <text x="54" y="181" class="gaugeText">REC</text>
+        <text x="586" y="181" class="gaugeText" text-anchor="end">PWR</text>
+        <text x="320" y="62" class="gaugeText" text-anchor="middle">0</text>
+        <line x1="320" y1="70" x2="320" y2="87" stroke="var(--fg)" stroke-width="2"/>
+      </svg>
+    </section>
+    <section class="centerInfo">
+      <div class="odo">ODO <b id="distance">0.0</b> km</div>
+      <div class="timer"><span id="hours">0</span><small> h </small><span id="minutes">00</span><small> m</small></div>
+    </section>
+  </div>
+  <div>
+    <div class="brand">STARK</div>
+    <div class="controls">
+      <button class="primary" id="start">Starta tur</button>
+      <button id="stop" disabled>Avsluta</button>
+      <button id="theme">Vitt tema</button>
+    </div>
+    <div class="statusline" id="status">Redo · GPS startar när du trycker på Starta tur</div>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tickGroup=$("ticks");
+for(let i=0;i<=60;i++){
+  const a=Math.PI+(Math.PI*i/60),r1=244,r2=(i%5===0?226:234),cx=320,cy=190;
+  const x1=cx+r1*Math.cos(a),y1=cy+r1*Math.sin(a),x2=cx+r2*Math.cos(a),y2=cy+r2*Math.sin(a);
+  const line=document.createElementNS("http://www.w3.org/2000/svg","line");
+  line.setAttribute("x1",x1);line.setAttribute("y1",y1);line.setAttribute("x2",x2);line.setAttribute("y2",y2);
+  line.setAttribute("stroke","var(--muted)");line.setAttribute("stroke-width",i%5===0?2:1.2);tickGroup.appendChild(line);
+}
+function updateClock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"});}
+updateClock();setInterval(updateClock,10000);
+
+// iOS Safari does not expose phone battery percentage to web apps; show a neutral label instead.
+$("phoneBattery").textContent="iPhone";
+let watchId=null, startedAt=null, elapsedBefore=0, timerInterval=null, totalMeters=0, lastPoint=null, running=false;
+const fmt=ms=>{const mins=Math.floor(ms/60000),h=Math.floor(mins/60),m=mins%60;$("hours").textContent=h;$("minutes").textContent=String(m).padStart(2,"0");};
+function setStatus(s){$("status").textContent=s;}
+function haversine(a,b){
+ const R=6371000,toRad=x=>x*Math.PI/180;
+ const dLat=toRad(b.latitude-a.latitude),dLon=toRad(b.longitude-a.longitude);
+ const x=Math.sin(dLat/2)**2+Math.cos(toRad(a.latitude))*Math.cos(toRad(b.latitude))*Math.sin(dLon/2)**2;
+ return 2*R*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function startTimer(){
+ startedAt=Date.now();
+ timerInterval=setInterval(()=>fmt(elapsedBefore+Date.now()-startedAt),1000);
+}
+$("start").addEventListener("click",()=>{
+ if(!("geolocation" in navigator)){setStatus("Den här webbläsaren stöder inte GPS.");return;}
+ if(running)return;
+ running=true;lastPoint=null;
+ $("start").disabled=true;$("stop").disabled=false;
+ setStatus("Väntar på GPS-position …");
+ startTimer();
+ watchId=navigator.geolocation.watchPosition(pos=>{
+   const c=pos.coords;
+   if(c.accuracy>45){setStatus("GPS-signal svag · väntar på bättre noggrannhet");return;}
+   if(lastPoint){
+     const delta=haversine(lastPoint,c);
+     // Ignore GPS jumps and stationary drift; keep distance estimate conservative.
+     if(delta>=2 && delta<100) totalMeters+=delta;
+   }
+   lastPoint={latitude:c.latitude,longitude:c.longitude};
+   const speed=(c.speed!=null && c.speed>=0)?c.speed*3.6:0;
+   $("speed").textContent=String(Math.round(speed));
+   $("distance").textContent=(totalMeters/1000).toFixed(1);
+   setStatus("GPS aktiv · noggrannhet ±"+Math.round(c.accuracy)+" m");
+ },err=>{
+   const messages={1:"Platsåtkomst nekades · tillåt platsåtkomst i Inställningar.",2:"GPS-positionen kunde inte hämtas.",3:"GPS tog för lång tid · försök igen."};
+   setStatus(messages[err.code]||"GPS-fel.");
+   if(err.code===1){stopRide();}
+ },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+});
+function stopRide(){
+ if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;}
+ if(running && startedAt!==null)elapsedBefore+=Date.now()-startedAt;
+ if(timerInterval){clearInterval(timerInterval);timerInterval=null;}
+ running=false;startedAt=null;lastPoint=null;
+ $("start").disabled=false;$("stop").disabled=true;
+ fmt(elapsedBefore);setStatus("Tur pausad · tryck Starta tur för att fortsätta.");
+}
+$("stop").addEventListener("click",stopRide);
+$("theme").addEventListener("click",()=>{
+ document.body.classList.toggle("light");
+ $("theme").textContent=document.body.classList.contains("light")?"Svart tema":"Vitt tema";
+});
+document.addEventListener("visibilitychange",()=>{if(document.hidden && running)setStatus("GPS fortsätter om iOS tillåter bakgrundspositionering. Håll appen öppen för säkrast mätning.");});
+if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body>
+</html>
